@@ -10,6 +10,7 @@ Welcome to the Gait Skeleton Visualization wiki! This tool creates skeleton anim
 - [View Types](View-Types)
 - [Noise Removal](Noise-Removal)
   - [Smooth PCA](Smooth-PCA)
+- **[Segment Extraction Pipeline](Segment-Extraction-Pipeline)** (NEW)
 - [Python API](Python-API)
 - [Troubleshooting](Troubleshooting)
 
@@ -28,6 +29,10 @@ Welcome to the Gait Skeleton Visualization wiki! This tool creates skeleton anim
   - Y-axis drift removal
   - IMU heading drift correction
   - Turnaround detection
+- **LSTM segment extraction pipeline**:
+  - Feature-preserving preprocessing
+  - Straight-line segment extraction
+  - Overlapping windows for data augmentation
 - Export to MP4 video format
 
 ## Coordinate System
