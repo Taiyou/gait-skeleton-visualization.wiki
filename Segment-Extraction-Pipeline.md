@@ -8,6 +8,8 @@ The pipeline consists of two main steps:
 1. **Preprocessing**: Correct heading drift and Y-axis drift while preserving gait features
 2. **Segment Extraction**: Extract straight-line walking segments using threshold-based detection
 
+![Pipeline Flowchart](https://raw.githubusercontent.com/Taiyou/gait-skeleton-visualization/main/docs/images/pipeline_flowchart.png)
+
 ## Quick Start
 
 ```python
@@ -23,6 +25,74 @@ print(f"Straight walking ratio: {info['straight_ratio']*100:.1f}%")
 ## Installation
 
 No additional installation required. The module is part of the gait-skeleton-visualization package.
+
+---
+
+## Preprocessing
+
+### Before vs After
+
+The preprocessing step corrects Y-axis drift caused by IMU heading errors while preserving the gait rhythm:
+
+![Preprocessing Comparison](https://raw.githubusercontent.com/Taiyou/gait-skeleton-visualization/main/docs/images/preprocessing_comparison.png)
+
+**Key effects:**
+- Y-axis range reduced from ~5m to ~0.04m (>90% reduction)
+- Forward movement (X-axis) preserved
+- Gait oscillation patterns preserved
+
+### Drift Correction Strength
+
+| Strength | Cutoff Frequency | Use Case |
+|----------|-----------------|----------|
+| minimal | 0.05 Hz | Preserve more features |
+| **moderate** | **0.1 Hz** | **Recommended** |
+| aggressive | 0.2 Hz | Maximum drift removal |
+
+---
+
+## Segment Extraction Process
+
+The extraction process identifies straight-line walking segments through velocity and heading analysis:
+
+![Segment Extraction Demo](https://raw.githubusercontent.com/Taiyou/gait-skeleton-visualization/main/docs/images/segment_extraction_demo.png)
+
+**Step-by-step:**
+1. **Velocity Thresholding**: Identify frames where velocity > 0.4 m/s (walking)
+2. **Heading Change Detection**: Exclude frames where direction changes rapidly (turns)
+3. **Segment Extraction**: Extract continuous straight-walking regions
+
+---
+
+## Overlapping Windows
+
+To increase training data for LSTM, long segments are split into overlapping windows:
+
+![Overlapping Windows](https://raw.githubusercontent.com/Taiyou/gait-skeleton-visualization/main/docs/images/overlapping_windows.png)
+
+**Configuration:**
+- Window size: 5 seconds (300 frames at 60 Hz)
+- Overlap: 50% (2.5 seconds)
+- Result: 1 segment of 15s → 5 training samples
+
+---
+
+## Experiment Results
+
+We compared multiple extraction methods on 30 subjects:
+
+![Experiment Results](https://raw.githubusercontent.com/Taiyou/gait-skeleton-visualization/main/docs/images/experiment_results.png)
+
+| Method | Total Segments | Best for N Subjects |
+|--------|---------------|---------------------|
+| **Threshold + Preprocessing** | **1,081** | **27** |
+| Threshold + Raw | 820 | 6 |
+| Spike v1 + Preprocessing | 1,029 | 1 |
+| Spike v2 + Raw | 309 | 2 |
+
+**Conclusion**: Threshold-based detection with preprocessing provides the best and most stable results.
+
+---
 
 ## API Reference
 
@@ -96,69 +166,7 @@ segment.mean_velocity  # average velocity in m/s
 segment.is_window      # True if from overlapping window
 ```
 
-## Processing Pipeline
-
-```
-Raw IMU Data
-     │
-     ▼
-┌────────────────────────────────────────┐
-│  Step 1: Preprocessing                 │
-│  ├─ Global PCA rotation                │
-│  ├─ Y-axis drift removal               │
-│  └─ Body-centered transformation       │
-└────────────────────────────────────────┘
-     │
-     ▼
-┌────────────────────────────────────────┐
-│  Step 2: Straight Region Detection     │
-│  ├─ Velocity threshold (> 0.4 m/s)     │
-│  └─ Heading change threshold (< 0.1)   │
-└────────────────────────────────────────┘
-     │
-     ▼
-┌────────────────────────────────────────┐
-│  Step 3: Segment Extraction            │
-│  ├─ Find continuous regions            │
-│  ├─ Trim start/end (acceleration)      │
-│  ├─ Filter by min distance/duration    │
-│  └─ Create overlapping windows         │
-└────────────────────────────────────────┘
-     │
-     ▼
-List[ExtractedSegment]
-```
-
-## Preprocessing Details
-
-### Global PCA Rotation
-
-The main walking direction is identified using PCA on pelvis positions and rotated to align with the X-axis.
-
-### Y-axis Drift Removal
-
-Y-axis drift from IMU heading errors is removed using a highpass filter (cutoff: 0.1 Hz) that preserves the gait rhythm (0.5-3 Hz).
-
-### Drift Correction Strength
-
-| Strength | Cutoff Frequency | Use Case |
-|----------|-----------------|----------|
-| minimal | 0.05 Hz | Preserve more features |
-| moderate | 0.1 Hz | **Recommended** |
-| aggressive | 0.2 Hz | Maximum drift removal |
-
-## Experiment Results
-
-We compared multiple extraction methods on 30 subjects:
-
-| Method | Total Segments | Best for N Subjects |
-|--------|---------------|---------------------|
-| **Threshold + Preprocessing** | **1,081** | **27** |
-| Threshold + Raw | 820 | 6 |
-| Spike v1 + Preprocessing | 1,029 | 1 |
-| Spike v2 + Raw | 309 | 2 |
-
-**Conclusion**: Threshold-based detection with preprocessing provides the best and most stable results.
+---
 
 ## Example: Full Pipeline
 
@@ -190,6 +198,8 @@ print(f"Array shape: {X.shape}")  # (n_segments, 300, 23, 3)
 X_pelvis = X[:, :, 0, :2]  # (n_segments, 300, 2) - X, Y positions
 ```
 
+---
+
 ## Troubleshooting
 
 ### No segments extracted
@@ -208,6 +218,8 @@ X_pelvis = X[:, :, 0, :2]  # (n_segments, 300, 2) - X, Y positions
 
 - Try `drift_correction_strength='minimal'`
 - Some data with low drift may work better without preprocessing
+
+---
 
 ## See Also
 
